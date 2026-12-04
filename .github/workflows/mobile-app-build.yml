@@ -124,7 +124,6 @@ jobs:
           [[ "$requested" == "$omm_head" ]]
         fi
         sdk=3.47.0
-        if [ "$SOURCE_BRANCH" = dev ]; then sdk=3.44.0; fi
         printf 'source_branch=%s\nsource_sha=%s\ncheckout_sha=%s\nflutter_version=%s\n' \
           "$SOURCE_BRANCH" "$SOURCE_SHA" "$build_sha" "$sdk" >> "$GITHUB_OUTPUT"
       id: source
