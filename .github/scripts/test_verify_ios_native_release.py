@@ -162,7 +162,36 @@ class ReleaseVerificationTests(unittest.TestCase):
         self.assertEqual(sentinel.read_text(encoding="utf-8"), "previous components")
         self.assertEqual(len((self.root / "requests").read_text(encoding="utf-8").splitlines()), 3)
 
-    def run_download_script(self, mode):
+    def test_accepts_dev_release_with_ffmpeg_902(self):
+        self.identity["tag"] = "ios-native-dev"
+        self.manifest["tag"] = "ios-native-dev"
+        self.manifest["fingerprint"]["tag"] = "ios-native-dev"
+        self.manifest["ffmpeg_version"] = "n9.0.2"
+        self.manifest["libav_versions"] = {"libavcodec": "63.1.102"}
+        self.write_archive()
+        verify_release.verify(self.archive_path, self.manifest_path, "ios-native-dev")
+        with self.assertRaisesRegex(ValueError, "标签"):
+            verify_release.verify(self.archive_path, self.manifest_path, "ios-native-latest")
+        self.manifest["ffmpeg_version"] = "n8.1"
+        self.write_archive()
+        with self.assertRaisesRegex(ValueError, "n9.0.2"):
+            verify_release.verify(self.archive_path, self.manifest_path, "ios-native-dev")
+
+    def test_dev_download_script_uses_dev_release_and_ksplayer_dev_branch(self):
+        self.identity["tag"] = "ios-native-dev"
+        self.manifest["tag"] = "ios-native-dev"
+        self.manifest["fingerprint"]["tag"] = "ios-native-dev"
+        self.manifest["ffmpeg_version"] = "n9.0.2"
+        self.manifest["libav_versions"] = {"libavcodec": "63.1.102"}
+        self.write_archive()
+        result, _ = self.run_download_script("success", source_branch="dev")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        requests = (self.root / "requests").read_text(encoding="utf-8").splitlines()
+        self.assertTrue(requests and all("/releases/download/ios-native-dev/" in url for url in requests))
+        outputs = (self.root / "github-output").read_text(encoding="utf-8").splitlines()
+        self.assertIn("release_tag=ios-native-dev", outputs)
+
+    def run_download_script(self, mode, source_branch=None):
         bash = shutil.which("bash") or "C:/Program Files/Git/bin/bash.exe"
         if not Path(bash).is_file():
             self.skipTest("Bash is required to execute the download script")
@@ -209,7 +238,7 @@ elif command == "git":
         if os.environ["NATIVE_TEST_MODE"] == "player-failure":
             sys.exit(128)
         assert "https://github.com/KleinerSource/KSPlayer.git" in args
-        assert args[args.index("--branch") + 1] == "main"
+        assert args[args.index("--branch") + 1] == os.environ.get("NATIVE_TEST_KSPLAYER_BRANCH", "main")
         shutil.copytree(root / "player-source", pathlib.Path(args[-1]))
     else:
         assert args[2:] == ["rev-parse", "HEAD"]
@@ -233,11 +262,14 @@ elif command != "sleep":
         env.update({"PATH": str(commands) + os.pathsep + env["PATH"],
                     "NATIVE_TEST_ROOT": self.root.as_posix(), "NATIVE_TEST_MODE": mode,
                     "NATIVE_TEST_BIN": commands.as_posix(),
+                    "NATIVE_TEST_KSPLAYER_BRANCH": "dev" if source_branch == "dev" else "main",
                     "NATIVE_TEST_PLAYER_REVISION": getattr(self, "player_revision", "a" * 40),
                     "NATIVE_TEST_PYTHON": Path(sys.executable).as_posix(), "NATIVE_TEST_MOCK": mock.as_posix(),
                     "RUNNER_TEMP": runner.as_posix(), "GITHUB_WORKSPACE": workspace.as_posix(),
                     "GITHUB_ENV": (self.root / "github-env").as_posix(),
                     "GITHUB_OUTPUT": (self.root / "github-output").as_posix()})
+        if source_branch is not None:
+            env["SOURCE_BRANCH"] = source_branch
         test_path = '$(cygpath -u "$NATIVE_TEST_BIN")' if os.name == "nt" else '$NATIVE_TEST_BIN'
         command = f'export PATH="{test_path}:$PATH"; exec bash .github/scripts/build_ios_native.sh release'
         result = subprocess.run([bash, "-c", command],

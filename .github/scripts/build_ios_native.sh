@@ -7,7 +7,13 @@ if [[ "$mode" != release ]]; then
   exit 2
 fi
 
-RELEASE_TAG="ios-native-latest"
+if [[ "${SOURCE_BRANCH:-master}" == dev ]]; then
+  RELEASE_TAG="ios-native-dev"
+  KSPLAYER_BRANCH="dev"
+else
+  RELEASE_TAG="ios-native-latest"
+  KSPLAYER_BRANCH="main"
+fi
 native_output="${GITHUB_WORKSPACE}/source/build/ios-native"
 download_dir="$(mktemp -d "${RUNNER_TEMP}/omm-ios-release.XXXXXX")"
 staging_dir="$(mktemp -d "${RUNNER_TEMP}/omm-ios-pods.XXXXXX")"
@@ -25,7 +31,7 @@ for attempt in 1 2 3; do
     break
   fi
   if [[ "$attempt" == 3 ]]; then
-    echo '无法取得完整的 ios-native-latest 制品，请先在 FFmpegKit 仓库成功发布最新 Release 后重试。' >&2
+    echo "无法取得完整的 ${RELEASE_TAG} 制品，请先在 FFmpegKit 仓库成功发布最新 Release 后重试。" >&2
     exit 1
   fi
   sleep 5
@@ -38,7 +44,7 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     members = [name for name in archive.namelist() if name.startswith('pods/FFmpegKit/')]
     archive.extractall(sys.argv[2], members=members)
 PY
-git clone --quiet --depth=1 --branch main \
+git clone --quiet --depth=1 --branch "$KSPLAYER_BRANCH" \
   https://github.com/KleinerSource/KSPlayer.git "$staging_dir/pods/KSPlayer"
 ksplayer_revision="$(git -C "$staging_dir/pods/KSPlayer" rev-parse HEAD)"
 native_checksum="$(awk 'NR == 1 { print $1 }' "$download_dir/ios-native-pods.zip.sha256")"

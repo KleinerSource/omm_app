@@ -24,6 +24,12 @@ for name in (
     FRAMEWORKS[name] = f"pods/FFmpegKit/Frameworks/{name}.xcframework/Info.plist"
 
 
+EXPECTED_VERSIONS = {
+    "ios-native-latest": ("n8.1", "62.28.100"),
+    "ios-native-dev": ("n9.0.2", "63.1.102"),
+}
+
+
 def verify(archive_path, manifest_path, release_tag):
     with zipfile.ZipFile(archive_path) as archive:
         manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
@@ -45,9 +51,12 @@ def verify(archive_path, manifest_path, release_tag):
         ):
             if sources.get(component) != expected:
                 raise ValueError(f"Release 源码提交不匹配: {component}")
-        if manifest.get("ffmpeg_version") != "n8.1":
-            raise ValueError("Release FFmpeg 版本不是 n8.1")
-        if manifest.get("libav_versions", {}).get("libavcodec") != "62.28.100":
+        expected_ffmpeg, expected_libavcodec = EXPECTED_VERSIONS.get(
+            release_tag, EXPECTED_VERSIONS["ios-native-latest"]
+        )
+        if manifest.get("ffmpeg_version") != expected_ffmpeg:
+            raise ValueError(f"Release FFmpeg 版本不是 {expected_ffmpeg}")
+        if manifest.get("libav_versions", {}).get("libavcodec") != expected_libavcodec:
             raise ValueError("Release libavcodec ABI 版本不匹配")
         versions = json.loads(archive.read("pods/FFmpegKit/native-versions.json"))
         if versions.get("components") != manifest.get("sources"):

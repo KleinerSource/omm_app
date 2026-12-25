@@ -470,8 +470,13 @@ jobs:
         test -f source/build/ios-native/pods/KSPlayer/Sources/KSPlayer/MEPlayer/KSMEPlayer.swift
         test -d source/build/ios-native/pods/KSPlayer/Sources/DisplayCriteria
         test -f source/build/ios-native/pods/FFmpegKit/Frameworks/FFmpegKit.xcframework/Info.plist
-        grep -q '"ffmpeg_version": "n8.1"' source/build/ios-native/pods/FFmpegKit/native-versions.json
-        grep -q '"libavcodec": "62.28.100"' source/build/ios-native/pods/FFmpegKit/native-versions.json
+        if [ "$SOURCE_BRANCH" = dev ]; then
+          grep -q '"ffmpeg_version": "n9.0.2"' source/build/ios-native/pods/FFmpegKit/native-versions.json
+          grep -q '"libavcodec": "63.1.102"' source/build/ios-native/pods/FFmpegKit/native-versions.json
+        else
+          grep -q '"ffmpeg_version": "n8.1"' source/build/ios-native/pods/FFmpegKit/native-versions.json
+          grep -q '"libavcodec": "62.28.100"' source/build/ios-native/pods/FFmpegKit/native-versions.json
+        fi
         printf 'IOS_NATIVE_PODS=%s\n' "$GITHUB_WORKSPACE/source/build/ios-native/pods" >> "$GITHUB_ENV"
     - name: ios-bootstrap
       run: |
